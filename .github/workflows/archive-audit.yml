@@ -1,0 +1,26 @@
+name: BADSHAH Archive Audit
+
+on:
+  push:
+    branches: [main, rebuild/archive-audit]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-input-archives:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Validate ZIP files and inventory
+        run: python3 tools/audit_archives.py
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: badshah-archive-audit
+          path: archive-audit-report.json
+          if-no-files-found: warn
