@@ -47,6 +47,36 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Reassemble original BADSHAH APK from preserved components
+        run: python3 tools/rebuild_original_apk.py
+
+      - name: Align and sign reconstructed original APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          TOOLS="${ANDROID_HOME}/build-tools/35.0.0"
+          mkdir -p build/reconstructed
+          keytool -genkeypair -v -keystore build/reconstructed/debug.keystore \
+            -storepass android -keypass android -alias androiddebugkey \
+            -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          "$TOOLS/zipalign" -f -p 4 \
+            build/reconstructed/badshah-original-unsigned.apk \
+            build/reconstructed/badshah-original-aligned.apk
+          "$TOOLS/apksigner" sign --ks build/reconstructed/debug.keystore \
+            --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true \
+            --v2-signing-enabled true --out build/reconstructed/BADSHAH-original-reconstructed.apk \
+            build/reconstructed/badshah-original-aligned.apk
+          "$TOOLS/apksigner" verify --verbose build/reconstructed/BADSHAH-original-reconstructed.apk
+          "$TOOLS/aapt" dump badging build/reconstructed/BADSHAH-original-reconstructed.apk | head -n 3
+
+      - name: Upload reconstructed original APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: badshah-original-reconstructed
+          path: build/reconstructed/BADSHAH-original-reconstructed.apk
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Restore preserved Stage 4 assets
         run: python3 tools/extract_stage4_assets.py
 
